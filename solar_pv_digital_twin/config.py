@@ -5,6 +5,8 @@ MTM 20W label values (Pmax, Vmp, Imp, Voc, Isc, number of cells) and fit
 the De Soto parameters with pvlib.ivtools.sdm.fit_desoto.
 """
 
+import os
+
 # ---------------------------------------------------------------------------
 # Panel
 # ---------------------------------------------------------------------------
@@ -66,8 +68,9 @@ SHADING_STEP_THRESHOLD = 10.0
 # MQTT
 # ---------------------------------------------------------------------------
 
-MQTT_HOST = "localhost"
-MQTT_PORT = 1883
+# Override with the PV_MQTT_HOST / PV_MQTT_PORT environment variables
+MQTT_HOST = os.getenv("PV_MQTT_HOST", "localhost")
+MQTT_PORT = int(os.getenv("PV_MQTT_PORT", "1883"))
 PANEL_ID = "panel1"
 
 # ESP32 (or the CSV replay) publishes raw measurements here

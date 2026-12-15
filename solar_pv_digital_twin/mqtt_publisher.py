@@ -12,11 +12,11 @@ import argparse
 import paho.mqtt.client as mqtt
 
 from . import config
-from .sources import read_csv, replay
+from .sources import read_csv, replay, shift_to_date
 
 
 def publish_csv(csv_path, host=config.MQTT_HOST, port=config.MQTT_PORT,
-                panel_id=config.PANEL_ID, speed=0.0, interval_s=None):
+                panel_id=config.PANEL_ID, speed=0.0, interval_s=None, today=False):
     topic = config.TOPIC_TELEMETRY.format(panel_id=panel_id)
 
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2,
@@ -26,7 +26,10 @@ def publish_csv(csv_path, host=config.MQTT_HOST, port=config.MQTT_PORT,
 
     count = 0
     try:
-        for m in replay(read_csv(csv_path), speed=speed, interval_s=interval_s):
+        source = read_csv(csv_path)
+        if today:
+            source = shift_to_date(source)
+        for m in replay(source, speed=speed, interval_s=interval_s):
             info = client.publish(topic, m.to_json(), qos=1)
             info.wait_for_publish()
             count += 1
@@ -49,8 +52,10 @@ def main():
                         help="time acceleration (300 = 5 min of data per second, 0 = no delay)")
     parser.add_argument("--interval", type=float, default=None,
                         help="fixed seconds between messages (overrides --speed)")
+    parser.add_argument("--today", action="store_true",
+                        help="shift the recorded day(s) to start today (for the dashboard)")
     args = parser.parse_args()
-    publish_csv(args.csv, args.host, args.port, args.panel_id, args.speed, args.interval)
+    publish_csv(args.csv, args.host, args.port, args.panel_id, args.speed, args.interval, args.today)
 
 
 if __name__ == "__main__":

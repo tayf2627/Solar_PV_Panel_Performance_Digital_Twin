@@ -5,7 +5,7 @@ MQTT from the ESP32, ...). Every data source feeds ``TwinEngine.process``.
 """
 
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
 from typing import Optional
 
 from . import config, sensors
@@ -23,9 +23,12 @@ class DailyAccumulator:
     irradiation_wh_m2: float = 0.0
     samples: int = 0
     fault_samples: int = 0
+    last_ts: Optional[datetime] = None
     _last: Optional[tuple] = field(default=None, repr=False)
 
-    def add(self, hours, p_meas, p_exp, g, is_fault):
+    def add(self, ts, p_meas, p_exp, g, is_fault):
+        hours = ts.hour + ts.minute / 60 + ts.second / 3600
+        self.last_ts = ts
         if self._last is not None:
             h0, p0, e0, g0 = self._last
             dt = hours - h0
@@ -45,6 +48,8 @@ class DailyAccumulator:
             exp_pr = calculate_pr(self.energy_expected_wh / 1000, rated_power_w, irradiation_kwh)
         return {
             "date": self.day.isoformat(),
+            "ts": None if self.last_ts is None else self.last_ts.isoformat(),
+            "ts_unix_ms": None if self.last_ts is None else unix_ms(self.last_ts),
             "energy_measured_wh": round(self.energy_measured_wh, 3),
             "energy_expected_wh": round(self.energy_expected_wh, 3),
             "irradiation_kwh_m2": round(irradiation_kwh, 4),
@@ -91,11 +96,11 @@ class TwinEngine:
 
         state = self.detector.update(p_expected_op, p_meas, g)
 
-        hours = m.ts.hour + m.ts.minute / 60 + m.ts.second / 3600
-        self._day.add(hours, p_meas, mpp["p_mp"], g, state["status"] == FAULT)
+        self._day.add(m.ts, p_meas, mpp["p_mp"], g, state["status"] == FAULT)
 
         result = {
             "ts": m.ts.isoformat(),
+            "ts_unix_ms": unix_ms(m.ts),
             "v": round(m.v, 3),
             "i": round(m.i, 4),
             "p_measured_w": round(p_meas, 3),
@@ -119,6 +124,11 @@ class TwinEngine:
     def daily_summary(self):
         """Summary of the day currently being accumulated."""
         return None if self._day is None else self._day.summary(self.rated_power_w)
+
+
+def unix_ms(ts: datetime) -> int:
+    """Epoch milliseconds. Naive timestamps are taken as this machine's local time."""
+    return int(ts.timestamp() * 1000)
 
 
 def _round(value, digits=2):

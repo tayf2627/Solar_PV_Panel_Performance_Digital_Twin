@@ -55,9 +55,12 @@ class TwinService:
         result = engine.process(m)
         self._log(panel_id, result)
 
+        # Explicit "NONE" so dashboards do not keep showing the last fault type
+        result = dict(result, fault_type=result["fault_type"] or "NONE")
         out = [(config.TOPIC_TWIN.format(panel_id=panel_id), result, False)]
         if result["status_changed"]:
-            alarm = {k: result[k] for k in ("ts", "status", "fault_type", "deviation_avg_pct")}
+            alarm = {k: result[k] for k in ("ts", "ts_unix_ms", "status", "fault_type",
+                                            "deviation_avg_pct")}
             out.append((config.TOPIC_ALARM.format(panel_id=panel_id), alarm, True))
         if "day_closed" in result:
             out.append((config.TOPIC_DAILY.format(panel_id=panel_id) + "/closed",

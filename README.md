@@ -29,7 +29,7 @@ only means replacing the CSV replay script with the ESP32 firmware.
         ├─ pv/<id>/daily         running daily energy / PR (retained)
         └─ pv/<id>/daily/closed  previous day's final summary (retained)
         ▼
-   Dashboard (Grafana / ThingsBoard)  — next step
+   Telegraf → InfluxDB → Grafana dashboard
 ```
 
 ## Project layout
@@ -50,6 +50,9 @@ only means replacing the CSV replay script with the ESP32 firmware.
 | `solar_pv_digital_twin/mqtt_twin.py` | Twin engine as an MQTT service |
 | `data/*.csv` | Sample measurement days |
 | `tests/` | Unit and scenario tests |
+| `docker-compose.yml` | Mosquitto, Telegraf, InfluxDB, Grafana |
+| `telegraf/telegraf.conf` | MQTT → InfluxDB mapping |
+| `grafana/` | Provisioned data source, dashboard (+ generator script) and logo (`grafana/img/tayf_logo.png`) |
 
 ## Setup
 
@@ -77,30 +80,73 @@ Generate new test data:
 python -m solar_pv_digital_twin.simulation --scenario soiling --days 3 --out data/soiling_3days.csv
 ```
 
-## 2. Live run over MQTT
+## 2. Live run with the Grafana dashboard
 
-Start a broker (Docker):
+![Grafana dashboard](docs/dashboard.jpg)
+
+The stack (Docker Desktop required) runs Mosquitto, Telegraf, InfluxDB and
+Grafana; the twin engine runs on the host:
+
+```
+CSV replay / ESP32 ─► Mosquitto ─► mqtt_twin.py ─► Mosquitto ─► Telegraf ─► InfluxDB ─► Grafana
+```
+
+**1. Start the stack**
 
 ```bash
+copy .env.example .env      # optional: change passwords / ports (Linux/macOS: cp)
 docker compose up -d
 ```
 
-(or install Mosquitto and run `mosquitto -c mosquitto/mosquitto.conf`).
+| Service | URL | Login |
+|---|---|---|
+| Grafana | http://localhost:3000 | anonymous view, admin / admin to edit |
+| InfluxDB | http://localhost:8086 | admin / pvtwin-admin |
+| MQTT broker | localhost:1883 | anonymous |
 
-Terminal 1 – twin engine:
+If a port is already used on your machine (for example a Mosquitto service
+already installed on 1883), change `MQTT_PORT` / `GRAFANA_PORT` in `.env`, and
+point the Python scripts at the new broker port with `--port` or the
+`PV_MQTT_PORT` environment variable.
+
+**2. Terminal 1 – twin engine**
 
 ```bash
 python -m solar_pv_digital_twin.mqtt_twin
 ```
 
-Terminal 2 – replay a CSV (`--speed 300` = 5 minutes of data per second):
+**3. Terminal 2 – replay a test day** (wait until the twin prints
+`subscribing`; `--today` moves the recorded day to today so it shows in the
+dashboard's *Today* view, `--speed 300` = 5 minutes of data per second)
 
 ```bash
-python -m solar_pv_digital_twin.mqtt_publisher --csv data/shading_day.csv --speed 300
+python -m solar_pv_digital_twin.mqtt_publisher --csv data/shading_day.csv --today --speed 300
 ```
 
-Results are published on `pv/panel1/twin|alarm|daily` and logged to
-`output/live/panel1_twin_log.csv`.
+Open Grafana → *PV Digital Twin* → *Solar PV Digital Twin*.
+
+### MQTT topics
+
+| Topic | Published by | Content |
+|---|---|---|
+| `pv/<id>/telemetry` | ESP32 / CSV replay | raw measurement (data contract below) |
+| `pv/<id>/twin` | twin engine | model output, deviation, status, fault type, every sample |
+| `pv/<id>/alarm` | twin engine | status changes only (retained) |
+| `pv/<id>/daily` | twin engine | running daily energy / irradiation / PR (retained) |
+| `pv/<id>/daily/closed` | twin engine | final summary of the previous day (retained) |
+
+### Dashboard panels
+
+* Live tiles: status, fault type, measured / expected power, deviation, irradiance
+* Measured vs expected power (model at measured V and at MPP)
+* Today's energy and performance-ratio gauge
+* Deviation vs the 15 % alarm threshold, alarm event table, status timeline
+* Irradiance and panel temperature (back + estimated cell)
+* Daily energy yield and PR for the last 7 days
+
+The dashboard is provisioned from `grafana/dashboards/pv_twin.json`, generated
+by `python grafana/build_dashboard.py`. Edit the script (not the JSON) and
+re-run it; Grafana reloads the file automatically.
 
 ## Data contract
 
@@ -135,5 +181,4 @@ python -m pytest -q
 * Replace the panel parameters in `config.py` with the MTM 20 W label values
   (fit with `pvlib.ivtools.sdm.fit_desoto`).
 * Calibrate `LIGHT_SENSOR_GAIN_W_M2_PER_MV` against the panel short-circuit current.
-* Dashboard (Grafana / ThingsBoard) on the MQTT topics above.
 * ESP32 firmware publishing the data contract.

@@ -1,6 +1,7 @@
 """Measurement sources. Each source yields contract.Measurement objects."""
 
 import time
+from datetime import date
 from typing import Iterator
 
 import pandas as pd
@@ -37,4 +38,19 @@ def replay(measurements, speed=0.0, interval_s=None) -> Iterator[Measurement]:
             if gap > 0:
                 time.sleep(gap)
         previous = m
+        yield m
+
+
+def shift_to_date(measurements, target=None) -> Iterator[Measurement]:
+    """Move recorded days so the first one becomes ``target`` (default: today).
+
+    Keeps the time of day, so a replayed test day shows up in the dashboard's
+    "Today" view.
+    """
+    target = target or date.today()
+    offset = None
+    for m in measurements:
+        if offset is None:
+            offset = target - m.ts.date()
+        m.ts = m.ts + offset
         yield m
