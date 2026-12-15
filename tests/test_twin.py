@@ -84,9 +84,17 @@ def test_multi_day_closes_previous_day():
 
 def test_service_publishes_twin_and_alarm(tmp_path):
     service = TwinService(log_dir=tmp_path)
-    payload = json.dumps({"ts": "2026-12-15T12:00:00", "v": 30.0, "i": 4.0,
+    payload = json.dumps({"ts": "2026-12-15T12:00:00", "v": 18.0, "i": 1.0,
                           "light_mv": 2000, "t_back": 40})
     out = dict((t, p) for t, p, _ in service.handle("pv/panel1/telemetry", payload))
     assert "pv/panel1/twin" in out and "pv/panel1/alarm" in out and "pv/panel1/daily" in out
     assert (tmp_path / "panel1_twin_log.csv").exists()
     assert service.handle("pv/panel1/telemetry", b"not json") == []
+
+
+def test_mtm20_model_matches_label():
+    stc = solve_mpp(1000, 25, P)
+    label = config.PANEL_LABEL
+    assert stc["i_sc"] == pytest.approx(label["i_sc"], rel=0.005)
+    assert stc["v_oc"] == pytest.approx(label["v_oc"], rel=0.005)
+    assert stc["p_mp"] == pytest.approx(label["p_max"], rel=label["power_tolerance_pct"] / 100)

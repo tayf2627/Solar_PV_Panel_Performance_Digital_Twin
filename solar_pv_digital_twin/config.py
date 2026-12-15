@@ -1,29 +1,39 @@
-"""Solar PV Digital Twin configuration.
-
-TODO (after the dashboard is done): replace the panel section with the
-MTM 20W label values (Pmax, Vmp, Imp, Voc, Isc, number of cells) and fit
-the De Soto parameters with pvlib.ivtools.sdm.fit_desoto.
-"""
+"""Solar PV Digital Twin configuration."""
 
 import os
 
 # ---------------------------------------------------------------------------
-# Panel
+# Panel: MTM 20W (values from the module label, STC: 1000 W/m2, 25 C, AM1.5)
 # ---------------------------------------------------------------------------
 
-MODEL_NAME = "Canadian Solar CS5P-220M"
+MODEL_NAME = "MTM 20W"
+
+PANEL_LABEL = {
+    "p_max": 20.0,      # W
+    "v_mp": 18.00,      # V
+    "i_mp": 1.11,       # A
+    "v_oc": 21.96,      # V
+    "i_sc": 1.16,       # A
+    "cells_in_series": 36,
+    "power_tolerance_pct": 3.0,
+}
 
 # Rated (STC) power of the panel
-PANEL_RATED_POWER_W = 220.0
+PANEL_RATED_POWER_W = PANEL_LABEL["p_max"]
 
-# De Soto reference parameters
+# De Soto reference parameters, fitted from the label by
+#     python -m solar_pv_digital_twin.fit_panel
+# The fit matches Isc, Voc and Pmax exactly; Vmp / Imp are within 3 %
+# (inside the label's +/-3 % power tolerance). Temperature coefficients are
+# not on the label: alpha_sc = +0.05 %/C (typical c-Si); the fit then gives
+# Voc -0.37 %/C and Pmax -0.43 %/C.
 MODEL_PARAMS = {
-    "alpha_sc": 0.004539,
-    "a_ref": 2.6373,
-    "I_L_ref": 5.114,
-    "I_o_ref": 8.196e-10,
-    "R_s": 1.065,
-    "R_sh_ref": 381.68,
+    "alpha_sc": 0.00058,
+    "a_ref": 0.92493,
+    "I_L_ref": 1.16102,
+    "I_o_ref": 5.4928e-11,
+    "R_s": 0.52793,
+    "R_sh_ref": 600.0,
     "EgRef": 1.121,
     "dEgdT": -0.0002677,
     "irrad_ref": 1000,

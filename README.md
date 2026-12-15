@@ -37,6 +37,7 @@ only means replacing the CSV replay script with the ESP32 firmware.
 | File | Purpose |
 |---|---|
 | `solar_pv_digital_twin/config.py` | Panel parameters, sensor calibration, fault settings, MQTT topics |
+| `solar_pv_digital_twin/fit_panel.py` | Fits the single-diode parameters from the panel label |
 | `solar_pv_digital_twin/contract.py` | Measurement data contract (CSV row = MQTT JSON payload) |
 | `solar_pv_digital_twin/sensors.py` | Raw sensor → model input conversions |
 | `solar_pv_digital_twin/pv_model.py` | Single-diode model (MPP, power at measured voltage, I-V curve) |
@@ -160,6 +161,23 @@ Each CSV row / MQTT message:
 | `light_mv` | mV | TEMT6000 (or send `g` in W/m² instead) |
 | `t_back` | °C | DS18B20 on the back of the panel |
 
+## Panel model (MTM 20 W)
+
+Label values at STC: Pmax 20 W, Vmp 18.00 V, Imp 1.11 A, Voc 21.96 V,
+Isc 1.16 A, 36 cells. The De Soto parameters in `config.py` are fitted with
+
+```bash
+python -m solar_pv_digital_twin.fit_panel
+```
+
+`pvlib.ivtools.sdm.fit_desoto` does not converge for this label (its fill
+factor, 0.78, needs a non-physical diode factor), so the script fixes the
+ideality factor (n = 1.0) and shunt resistance (600 Ω) and solves the rest.
+The model reproduces Isc, Voc and Pmax exactly and Vmp / Imp within 3 %
+(inside the ±3 % label tolerance). Temperature coefficients are not on the
+label: α_sc = +0.05 %/°C is assumed, which gives Voc −0.37 %/°C and
+Pmax −0.43 %/°C (typical crystalline silicon).
+
 ## How the twin decides
 
 * **Expected power** is the model power **at the measured voltage**
@@ -178,7 +196,5 @@ python -m pytest -q
 
 ## TODO
 
-* Replace the panel parameters in `config.py` with the MTM 20 W label values
-  (fit with `pvlib.ivtools.sdm.fit_desoto`).
 * Calibrate `LIGHT_SENSOR_GAIN_W_M2_PER_MV` against the panel short-circuit current.
 * ESP32 firmware publishing the data contract.
