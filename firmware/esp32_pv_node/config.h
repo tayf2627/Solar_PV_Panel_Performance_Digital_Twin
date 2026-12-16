@@ -39,6 +39,7 @@
 #define SAMPLE_PERIOD_MS      200    // one sample of V, I, light every 200 ms
 #define PUBLISH_INTERVAL_S    30     // average + publish every 30 s (changeable by MQTT)
 #define STATUS_INTERVAL_S     60     // device status heartbeat
+#define READINGS_PRINT_MS     2000   // detailed Serial readout (as in the hardware test sketch), 0 = off
 
 // ---------------------------------------------------------------- safety limits
 #define PANEL_VOC_V           21.96f

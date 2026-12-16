@@ -12,6 +12,9 @@
 //      pv/<PANEL_ID>/cmd                 commands: calibrate_zero, interval=<s>,
 //                                        status, reboot
 //
+//  Serial Monitor (115200): a detailed readout every 2 s, as in the hardware
+//  test sketch, plus one [data] line per published average.
+//
 //  Libraries: OneWire, DallasTemperature, PubSubClient (Nick O'Leary)
 // =====================================================================
 
@@ -62,6 +65,7 @@ uint32_t lastSampleAt = 0;
 uint32_t windowStartedAt = 0;
 uint32_t lastStatusAt = 0;
 uint32_t lastMqttAttemptAt = 0;
+uint32_t lastPrintAt = 0;
 bool timeSynced = false;
 
 // warning flags (reported in the status message)
@@ -294,6 +298,45 @@ void publishTelemetry() {
   Serial.printf("[mqtt] %s %s\n", ok ? "sent" : "FAILED", payload);
 }
 
+// Detailed readout on the Serial Monitor, same layout as the hardware test
+// sketch. Instantaneous values (not the published averages): use it for
+// wiring checks and for calibration against a multimeter.
+void printReadings() {
+  int lightRaw = analogRead(LIGHT_PIN);
+  int voltageRaw = analogRead(VOLTAGE_PIN);
+  int currentRaw = analogRead(CURRENT_PIN);
+  float light_mV = readMilliVolts(LIGHT_PIN);
+  float voltageADC_mV = readMilliVolts(VOLTAGE_PIN);
+  float currentADC_mV = readMilliVolts(CURRENT_PIN);
+  float panelVoltage = adcToPanelVoltage(voltageADC_mV);
+  float current = adcToCurrent(currentADC_mV);
+
+  Serial.println();
+  Serial.println("================================");
+  Serial.println("      SOLAR PV READINGS");
+  Serial.println("================================");
+  Serial.print("Panel Temperature: ");
+  if (isnan(lastTemp_C) || warnTempSensor) Serial.println("Sensor Error");
+  else Serial.printf("%.2f C\n", lastTemp_C);
+  Serial.printf("Light Raw Value: %d\n", lightRaw);
+  Serial.printf("Light ADC Voltage: %.0f mV\n", light_mV);
+  Serial.printf("Voltage ADC Raw: %d\n", voltageRaw);
+  Serial.printf("ADC Voltage: %.3f V\n", voltageADC_mV / 1000.0f);
+  Serial.printf("Panel Voltage: %.2f V\n", panelVoltage);
+  Serial.printf("Current ADC Raw: %d\n", currentRaw);
+  Serial.printf("Current ADC Voltage: %.1f mV (zero %.1f mV)\n", currentADC_mV, currentZero_mV);
+  if (isnan(current)) {
+    Serial.println("Current: not calibrated");
+  } else {
+    Serial.printf("Current: %.3f A\n", current);
+    Serial.printf("Power: %.2f W\n", panelVoltage * current);
+  }
+  Serial.printf("Wi-Fi: %s | MQTT: %s\n",
+                WiFi.status() == WL_CONNECTED ? "connected" : "not connected",
+                mqtt.connected() ? "connected" : "not connected");
+  Serial.println("================================");
+}
+
 // =====================================================================
 //  Setup / loop
 // =====================================================================
@@ -362,6 +405,11 @@ void loop() {
   if (now - windowStartedAt >= publishInterval_s * 1000UL) {
     windowStartedAt = now;
     publishTelemetry();
+  }
+
+  if (READINGS_PRINT_MS > 0 && now - lastPrintAt >= READINGS_PRINT_MS) {
+    lastPrintAt = now;
+    printReadings();
   }
 
   if (mqtt.connected() && now - lastStatusAt >= STATUS_INTERVAL_S * 1000UL) {

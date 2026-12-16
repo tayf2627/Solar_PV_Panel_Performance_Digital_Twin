@@ -67,6 +67,14 @@ mounted on a heat sink.
 4. On the PC start the stack and the twin as described in the main README
    (`docker compose up -d`, `python -m solar_pv_digital_twin.mqtt_twin`).
 
+## Serial Monitor
+
+At 115200 baud the node prints the `SOLAR PV READINGS` block every 2 s,
+the same layout as the hardware test sketch. It shows instantaneous values:
+raw ADC, ADC voltage, panel voltage, current, power, temperature, Wi-Fi and
+MQTT state. It also prints one `[data]` line per published 30 s average.
+Set `READINGS_PRINT_MS` to `0` in `config.h` to turn the block off.
+
 ## Calibration
 
 1. **Current zero** (first boot does it automatically). Disconnect the panel
