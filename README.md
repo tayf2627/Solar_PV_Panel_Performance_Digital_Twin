@@ -9,6 +9,9 @@ Until the hardware is ready, measurements come from CSV files that use **exactly
 the same format the ESP32 will publish over MQTT**. Switching to the real panel
 only means replacing the CSV replay script with the ESP32 firmware.
 
+
+> New machine? Follow [SETUP.md](SETUP.md) for a step-by-step install, from the tools to the ESP32.
+
 ## Architecture
 
 ```
@@ -50,6 +53,7 @@ only means replacing the CSV replay script with the ESP32 firmware.
 | `solar_pv_digital_twin/mqtt_publisher.py` | Replays a CSV to MQTT (ESP32 stand-in) |
 | `solar_pv_digital_twin/mqtt_twin.py` | Twin engine as an MQTT service |
 | `data/*.csv` | Sample measurement days |
+| `firmware/` | ESP32 node firmware (Arduino / PlatformIO), wiring and calibration: see [firmware/README.md](firmware/README.md) |
 | `tests/` | Unit and scenario tests |
 | `docker-compose.yml` | Mosquitto, Telegraf, InfluxDB, Grafana |
 | `telegraf/telegraf.conf` | MQTT → InfluxDB mapping |
@@ -197,4 +201,4 @@ python -m pytest -q
 ## TODO
 
 * Calibrate `LIGHT_SENSOR_GAIN_W_M2_PER_MV` against the panel short-circuit current.
-* ESP32 firmware publishing the data contract.
+* MOSFET electronic load and I-V sweep on the ESP32.

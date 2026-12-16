@@ -98,3 +98,25 @@ def test_mtm20_model_matches_label():
     assert stc["i_sc"] == pytest.approx(label["i_sc"], rel=0.005)
     assert stc["v_oc"] == pytest.approx(label["v_oc"], rel=0.005)
     assert stc["p_mp"] == pytest.approx(label["p_max"], rel=label["power_tolerance_pct"] / 100)
+
+
+def test_firmware_payload_matches_contract():
+    """The ESP32 telemetry format string must produce a valid contract message."""
+    import re
+    from pathlib import Path
+
+    ino = Path(__file__).parents[1] / "firmware" / "esp32_pv_node" / "esp32_pv_node.ino"
+    source = ino.read_text(encoding="utf-8")
+    fmt = re.search(r'"(\{\\"ts\\":.*?)",\s*\n\s*ts,', source).group(1)
+    fmt = fmt.encode().decode("unicode_escape")   # \" -> "
+    payload = fmt % ("2026-12-16T12:00:00", 17.912, 1.0512, 2410.0, 41.25)
+
+    m = Measurement.from_json(payload)
+    assert m.v == pytest.approx(17.912)
+    assert m.i == pytest.approx(1.0512)
+    assert m.light_mv == pytest.approx(2410.0)
+    assert m.t_back == pytest.approx(41.25)
+
+    result = TwinEngine().process(m)
+    assert result["status"] in ("NORMAL", "WARNING", "FAULT")
+
